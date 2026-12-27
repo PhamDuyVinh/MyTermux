@@ -1,0 +1,57 @@
+name: Build iOS IPA Unsigned
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Set up Xcode
+      run: |
+        sudo xcode-select -switch /Applications/Xcode.app
+        xcodebuild -version
+
+    - name: Build and Package iOS App (Unsigned for iPhone 12 Pro Max)
+      run: |
+        mkdir -p build/Payload
+
+        # Compile Swift files for iOS arm64 (iOS 14.0+, TARGETED_DEVICE_FAMILY=1)
+        SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+        echo "SDK Path: $SDK_PATH"
+
+        swiftc \
+          -target arm64-apple-ios14.0 \
+          -sdk "$SDK_PATH" \
+          -emit-executable \
+          -o build/Payload/MyTermux \
+          Sources/*.swift
+
+        # Copy Info.plist into app bundle
+        mkdir -p build/Payload/MyTermux.app
+        cp Info.plist build/Payload/MyTermux.app/Info.plist
+
+        # Ensure executable is inside .app bundle
+        mv build/Payload/MyTermux build/Payload/MyTermux.app/MyTermux
+
+        # Create Unsigned IPA
+        cd build
+        zip -r MyTermux-unsigned.ipa Payload
+        cd ..
+
+        mkdir -p output
+        mv build/MyTermux-unsigned.ipa output/MyTermux.ipa
+
+    - name: Upload IPA Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: MyTermux-IPA
+        path: output/MyTermux.ipa
