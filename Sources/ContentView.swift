@@ -9,7 +9,6 @@ struct ContentView: View {
     @State private var historyIndex: Int = 0
     @State private var isCtrlActive = false
     @State private var isAltActive = false
-    @FocusState private var isTextFieldFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -51,15 +50,10 @@ struct ContentView: View {
                     .font(.system(size: 14, weight: .bold, design: .monospaced))
                     .foregroundColor(.green)
 
-                TextField("Type command...", text: $command)
-                    .font(.system(size: 14, design: .monospaced))
-                    .foregroundColor(.white)
-                    .autocapitalization(.none)
-                    .disableAutocorrection(true)
-                    .focused($isTextFieldFocused)
-                    .onSubmit {
-                        processCommand(command)
-                    }
+                CustomTextField(text: $command, placeholder: "Type command...") {
+                    processCommand(command)
+                }
+                .frame(height: 24)
 
                 Button(action: {
                     processCommand(command)
@@ -118,9 +112,6 @@ struct ContentView: View {
             }
             .padding(6)
             .background(Color(.systemGray5))
-        }
-        .onAppear {
-            isTextFieldFocused = true
         }
     }
 
@@ -507,6 +498,55 @@ struct ContentView: View {
             command = ""
         } else {
             command = history[historyIndex]
+        }
+    }
+}
+
+struct CustomTextField: UIViewRepresentable {
+    @Binding var text: String
+    var placeholder: String
+    var onSubmit: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIView(context: Context) -> UITextField {
+        let textField = UITextField(frame: .zero)
+        textField.placeholder = placeholder
+        textField.font = UIFont.monospacedSystemFont(ofSize: 14, weight: .regular)
+        textField.textColor = .white
+        textField.autocapitalizationType = .none
+        textField.autocorrectionType = .no
+        textField.delegate = context.coordinator
+        textField.addTarget(context.coordinator, action: #selector(Coordinator.textChanged(_:)), for: .editingChanged)
+
+        DispatchQueue.main.async {
+            textField.becomeFirstResponder()
+        }
+        return textField
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        if uiView.text != text {
+            uiView.text = text
+        }
+    }
+
+    class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: CustomTextField
+
+        init(_ parent: CustomTextField) {
+            self.parent = parent
+        }
+
+        @objc func textChanged(_ sender: UITextField) {
+            parent.text = sender.text ?? ""
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            parent.onSubmit()
+            return true
         }
     }
 }
